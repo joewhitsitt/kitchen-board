@@ -1,0 +1,1747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>{{BOARD_NAME}}</title>
+<style>
+  :root{
+    --cream:#0B1B23;
+    --cream2:#0E242E;
+    --paper:#132E39;
+    --ink:#E4F0EC;
+    --ink-soft:#8FAEB0;
+    --line:#06161D;
+    --hair:rgba(228,240,236,.24);
+    --hair-soft:rgba(228,240,236,.12);
+    --mustard:#1F5E68;
+    --teal:#4FC3B5;
+    --blue:#4D9DE0;
+    --rust:#E27D60;
+    --olive:#8FB07A;
+    --head:"Futura","Avenir Next","Avenir",-apple-system,sans-serif;
+    --body:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; height:100%; overflow:hidden; background:var(--cream); color:var(--ink); font-family:var(--body); }
+  body{ -webkit-text-size-adjust:100%; }
+  button{ font-family:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; font-size:inherit; }
+  input{ font-family:inherit; }
+  [hidden]{ display:none !important; }
+  .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  /* ---------- boot ---------- */
+  .boot{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--cream); z-index:80; }
+  .boot-inner{ font-family:var(--head); letter-spacing:.34em; text-transform:uppercase; font-size:16px; color:var(--ink-soft); }
+
+  /* ---------- shell ---------- */
+  /* --acc / --acc-wash / --today-bg are set by applyDecor() for the day's pop */
+  .app{
+    display:flex; flex-direction:column; height:100%;
+    --acc:#4FC3B5; --acc-wash:rgba(79,195,181,.20); --today-bg:#17414D;
+  }
+
+  /* ---------- header ---------- */
+  .hdr{
+    flex:0 0 92px; height:92px; display:flex; align-items:center; justify-content:space-between;
+    gap:16px; padding:0 20px; background:var(--paper); border-bottom:3px solid var(--line);
+  }
+  .app.deco .hdr{
+    border-bottom-color:var(--acc);
+    background-image:linear-gradient(90deg, var(--acc-wash), rgba(0,0,0,0) 55%);
+  }
+  .hdr-brand{ display:flex; align-items:center; gap:12px; min-width:0; }
+  /* left 46px kept clear: iPadOS puts its full-screen close button over this corner */
+  .brand-space{ display:inline-block; flex:0 0 46px; width:46px; height:46px; }
+  .brand-text{ font-family:var(--head); font-size:28px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
+  .hdr-clock{ display:flex; align-items:center; gap:14px; }
+  .clockwrap{ display:flex; flex-direction:column; line-height:1; }
+  .clock{ font-family:var(--head); font-size:40px; font-weight:700; letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+  .ampm{ font-size:15px; font-weight:700; letter-spacing:.12em; margin-left:4px; }
+  .dateline{ font-family:var(--head); font-size:14px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft); margin-top:5px; }
+  .hdr-actions{ display:flex; align-items:center; gap:10px; }
+
+  .pill{
+    font-family:var(--head); font-size:16px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+    min-width:104px; height:52px; padding:0 20px; border-radius:999px;
+    background:var(--paper); border:2px solid var(--line); color:var(--ink);
+    box-shadow:3px 3px 0 rgba(0,0,0,.42); transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .pill:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(0,0,0,.42); }
+  .pill.on{ background:var(--teal); color:var(--paper); box-shadow:3px 3px 0 var(--line); }
+
+  /* ---------- offline banner ---------- */
+  .offline{
+    position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:60;
+    background:var(--rust); color:#0B1B23; border:2px solid var(--line); border-radius:999px;
+    padding:8px 20px; font-family:var(--head); font-size:14px; letter-spacing:.16em; text-transform:uppercase;
+    box-shadow:3px 3px 0 rgba(0,0,0,.5);
+  }
+
+  /* ---------- main ---------- */
+  .main{ flex:1 1 auto; min-height:0; display:flex; }
+  .left{ flex:1 1 65%; min-width:0; display:flex; flex-direction:column; padding:12px; gap:8px; }
+  .right{ flex:0 0 35%; max-width:35%; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 12px 26px; background:var(--cream2); border-left:3px solid var(--line); }
+  .rtabs{ display:flex; gap:10px; margin-bottom:12px; }
+  .rtab{
+    flex:1 1 0; min-width:0; height:56px; padding:0 8px; border-radius:999px; border:2px solid var(--line);
+    background:var(--paper); color:var(--ink); font-family:var(--head); font-size:15px; font-weight:700;
+    letter-spacing:.16em; text-transform:uppercase; box-shadow:3px 3px 0 rgba(0,0,0,.42);
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .rtab:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(0,0,0,.42); }
+  .rtab.on{ background:var(--teal); color:#0B1B23; box-shadow:3px 3px 0 var(--line); }
+
+  /* ---------- night dim (screensaver) ---------- */
+  .nightwrap{
+    position:fixed; inset:0; z-index:70; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:12px; background:#000;
+  }
+  .nightwrap[hidden]{ display:none; }
+  .n-time{ font-family:var(--head); font-size:212px; font-weight:700; line-height:1; letter-spacing:.03em; color:rgba(150,208,200,.30); }
+  .n-date{ font-family:var(--head); font-size:26px; font-weight:400; letter-spacing:.30em; text-transform:uppercase; color:rgba(150,208,200,.20); }
+  .n-line{ font-family:var(--body); font-size:22px; letter-spacing:.04em; color:rgba(150,208,200,.16); margin-top:14px; }
+
+  /* ---------- calendar bar ---------- */
+  .calbar{ flex:0 0 52px; display:flex; align-items:center; gap:10px; }
+  .nav{
+    width:52px; height:52px; border-radius:50%; border:2px solid var(--line); background:var(--paper);
+    font-family:var(--head); font-size:26px; line-height:1; color:var(--ink);
+    box-shadow:3px 3px 0 rgba(0,0,0,.42); display:flex; align-items:center; justify-content:center;
+  }
+  .nav:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(0,0,0,.42); }
+  .calbar-title{
+    flex:1 1 auto; text-align:center; font-family:var(--head); font-size:24px; font-weight:700;
+    letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .calbar-div{ flex:0 0 auto; display:flex; align-items:center; gap:6px; }
+
+  /* ---------- month card ---------- */
+  .calcard{
+    flex:1 1 auto; min-height:0; display:flex; flex-direction:column;
+    background:var(--paper); border:2px solid var(--line); border-radius:14px; overflow:hidden;
+    box-shadow:4px 4px 0 rgba(0,0,0,.42);
+  }
+  .weekdays{ flex:0 0 auto; display:grid; grid-template-columns:repeat(7,1fr); background:var(--mustard); border-bottom:2px solid var(--line); }
+  .weekdays span{
+    text-align:center; padding:5px 0; font-family:var(--head); font-size:13px; font-weight:700;
+    letter-spacing:.2em; text-transform:uppercase; color:var(--ink);
+  }
+  .grid{ flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(7,1fr); grid-template-rows:repeat(6,1fr); gap:1px; background:var(--hair); }
+  .day{
+    background:var(--paper); border:0; text-align:left; padding:4px 5px 3px; overflow:hidden;
+    display:flex; flex-direction:column; align-items:stretch; min-width:0; min-height:0; position:relative;
+  }
+  .day:active{ background:#1B4451; }
+  .day.out{ background:var(--cream2); }
+  .day.today{ background:#17414D; }
+  .app.deco .day.today{ background:var(--today-bg); }
+  .day.sel{ outline:3px solid var(--teal); outline-offset:-3px; z-index:2; }
+  .daynum{
+    display:inline-block; font-family:var(--head); font-size:17px; font-weight:700; line-height:20px;
+    letter-spacing:.02em; color:var(--ink); min-width:22px; text-align:center; border-radius:999px;
+  }
+  .day.out .daynum{ color:#7A9799; }
+  .day.today .daynum{ background:var(--ink); color:var(--paper); }
+  .app.deco .day.today .daynum{ background:var(--acc); color:#0B1B23; }
+  .chips{ display:flex; flex-direction:column; margin-top:2px; min-width:0; }
+  .chip{
+    display:block; font-size:10.5px; line-height:14px; height:14px; margin-top:2px; padding:0 4px;
+    border-radius:4px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--ink);
+  }
+  .chip.allday{ font-weight:700; border:1px solid rgba(6,22,29,.55); }
+  .chip.timed{ background:var(--cream); border-left:3px solid var(--teal); padding-left:3px; }
+  .more{ display:block; font-family:var(--head); font-size:10.5px; line-height:14px; margin-top:2px; color:var(--ink-soft); letter-spacing:.02em; }
+
+  /* ---------- day view ---------- */
+  .daywrap{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; background:var(--paper); border:2px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:4px 4px 0 rgba(0,0,0,.42); }
+  .daylist{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:4px 6px; }
+  .dev{ display:flex; align-items:stretch; gap:16px; padding:16px 12px; border-bottom:1px solid var(--hair); }
+  .dev:last-child{ border-bottom:0; }
+  .devbar{ flex:0 0 8px; border-radius:4px; background:var(--teal); }
+  .devtime{ flex:0 0 168px; font-family:var(--head); font-size:19px; font-weight:700; letter-spacing:.02em; color:var(--ink-soft); line-height:30px; white-space:nowrap; }
+  .dev.allday .devtime{ color:var(--rust); }
+  .devmain{ flex:1 1 auto; min-width:0; }
+  .devtitle{ font-size:29px; line-height:34px; overflow-wrap:break-word; }
+  .devcal{ margin-top:5px; font-family:var(--head); font-size:12px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft); }
+  .daynone{ padding:48px 20px; font-family:var(--head); font-size:20px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft); text-align:center; }
+
+  /* ---------- week view ---------- */
+  .weekwrap{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; background:var(--paper); border:2px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:4px 4px 0 rgba(0,0,0,.42); }
+  .weeklist{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .wrow{ display:flex; align-items:stretch; gap:14px; padding:10px 14px; border-bottom:1px solid var(--hair); width:100%; text-align:left; }
+  .wrow:last-child{ border-bottom:0; }
+  .wrow.today{ background:#17414D; }
+  .app.deco .wrow.today{ background:var(--today-bg); }
+  .wday{ flex:0 0 96px; display:flex; flex-direction:column; justify-content:center; }
+  .wdname{ font-family:var(--head); font-size:15px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-soft); }
+  .wrow.today .wdname{ color:var(--rust); }
+  .wddate{ font-family:var(--head); font-size:22px; font-weight:700; letter-spacing:.02em; margin-top:2px; }
+  .wevs{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; justify-content:center; }
+  .wev{ display:flex; align-items:stretch; gap:10px; }
+  .wbar{ flex:0 0 5px; border-radius:3px; background:var(--teal); }
+  .wtime{ flex:0 0 86px; font-family:var(--head); font-size:15px; font-weight:700; color:var(--ink-soft); letter-spacing:.03em; }
+  .wtitle{ flex:1 1 auto; min-width:0; font-size:19px; line-height:24px; overflow-wrap:break-word; }
+  .wnone{ font-size:16px; color:#7A9799; }
+
+  /* ---------- right rail cards ---------- */
+  .card{
+    background:var(--paper); border:2px solid var(--line); border-radius:16px;
+    box-shadow:5px 5px 0 rgba(0,0,0,.42); padding:14px 16px; margin-bottom:14px; position:relative; overflow:hidden;
+  }
+  .card-hd{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .card-title{ font-family:var(--head); font-size:15px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; }
+  .count{
+    font-family:var(--head); font-size:13px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+    background:var(--teal); color:#0B1B23; border:2px solid var(--line); border-radius:999px; padding:2px 10px;
+  }
+
+  /* weather */
+  .weather{ display:flex; align-items:center; gap:14px; }
+  .w-main{ flex:1 1 auto; min-width:0; }
+  .w-temp{ font-family:var(--head); font-size:68px; font-weight:700; line-height:64px; letter-spacing:-.01em; }
+  .w-label{ font-size:19px; margin-top:4px; color:var(--ink); overflow-wrap:break-word; }
+  .w-stats{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .stat{
+    font-family:var(--head); font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    border:2px solid var(--line); border-radius:999px; padding:4px 10px; background:var(--cream);
+  }
+  .stat.teal{ background:var(--teal); color:var(--paper); border-color:var(--line); }
+  .w-icon{ flex:0 0 auto; align-self:flex-start; width:64px; height:64px; display:block; color:var(--blue); }
+  .w-icon svg, .w-dico svg, .w-mglyph svg{ width:100%; height:100%; display:block; fill:currentColor; }
+  .w-days{ display:flex; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--hair); }
+  .w-day{ flex:1 1 0; min-width:0; text-align:center; }
+  .w-dname{ font-family:var(--head); font-size:12px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft); }
+  .w-dico{ width:100%; height:26px; margin:3px 0 1px; display:flex; align-items:center; justify-content:center; color:var(--blue); }
+  .w-dico svg{ width:26px; height:26px; }
+  .w-dtemps{ font-family:var(--head); font-size:21px; font-weight:700; line-height:26px; margin-top:2px; white-space:nowrap; }
+  .w-dtemps .lo{ color:var(--ink-soft); }
+  .w-dprecip{ font-size:13px; color:var(--blue); letter-spacing:.02em; min-height:16px; }
+  .w-moon{ display:flex; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid var(--hair); }
+  .w-moon[hidden]{ display:none; }
+  .w-mglyph{ flex:0 0 34px; width:34px; height:34px; color:var(--ink); }
+  .w-mtext{ font-family:var(--head); font-size:12px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:var(--ink-soft); line-height:1.5; }
+  .w-mtext b{ color:var(--ink); }
+  /* decoration: callout banner + corner motif on the weather card */
+  .w-callout{
+    display:flex; align-items:center; gap:9px; margin:0 0 12px; padding:9px 13px;
+    border-radius:12px; background:var(--acc); color:#0B1B23; border:2px solid var(--line);
+    box-shadow:3px 3px 0 rgba(0,0,0,.42); font-family:var(--head); font-size:14px; font-weight:700;
+    letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; overflow:hidden;
+    position:relative; z-index:1;
+  }
+  .w-callout svg{ width:20px; height:20px; display:block; flex:0 0 20px; }
+  .corner-motif{
+    position:absolute; right:-14px; bottom:-14px; width:112px; height:112px;
+    opacity:.24; pointer-events:none; z-index:0;
+  }
+  .corner-motif.strong{ opacity:.34; }
+  .corner-motif svg{ width:100%; height:100%; display:block; }
+  #weatherCard{ padding-bottom:26px; }
+  #weatherCard .weather, #weatherCard .w-days, #weatherCard .w-moon{ position:relative; z-index:1; }
+
+  /* groceries */
+  .gform{ display:flex; gap:8px; align-items:stretch; }
+  .ginput{
+    flex:1 1 auto; min-width:0; height:58px; padding:0 14px; font-size:20px; color:var(--ink);
+    background:#0E232C; border:2px solid var(--line); border-radius:12px; outline:none;
+  }
+  .ginput::placeholder{ color:#7A9799; }
+  .ginput:focus{ border-color:var(--teal); box-shadow:0 0 0 3px rgba(79,195,181,.35); }
+  .gbtn{
+    flex:0 0 auto; min-width:96px; height:58px; padding:0 18px; border-radius:12px;
+    background:var(--teal); color:var(--paper); border:2px solid var(--line);
+    font-family:var(--head); font-size:18px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+    box-shadow:3px 3px 0 var(--line);
+  }
+  .gbtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--line); }
+  .gbtn[disabled]{ opacity:.55; }
+  .gmsg{ min-height:22px; font-family:var(--head); font-size:13px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; padding-top:6px; }
+  .gmsg.ok{ color:var(--teal); }
+  .gmsg.err{ color:var(--rust); }
+  .glist{ margin-top:4px; }
+  .gitem{ display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px dashed var(--hair); }
+  .gitem:last-child{ border-bottom:0; }
+  .gdot{ flex:0 0 12px; width:12px; height:12px; background:var(--mustard); border:2px solid var(--line); border-radius:3px; }
+  .gtitle{ flex:1 1 auto; min-width:0; font-size:20px; line-height:26px; overflow-wrap:break-word; }
+  .gnone{ font-size:17px; color:var(--ink-soft); padding:8px 0; }
+
+  /* ---------- PIN gate ---------- */
+  .overlay{ position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; background:var(--cream); }
+  .overlay-deco{ position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .pinbox{
+    position:relative; z-index:2; width:420px; max-width:92vw; background:var(--paper);
+    border:2px solid var(--line); border-radius:18px; box-shadow:7px 7px 0 rgba(0,0,0,.5);
+    padding:24px 24px 22px; display:flex; flex-direction:column; align-items:center;
+  }
+  .pin-title{ font-family:var(--head); font-size:20px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; }
+  .pin-dots{ display:flex; gap:16px; margin:18px 0 6px; }
+  .pdot{ width:20px; height:20px; border-radius:50%; border:2px solid var(--line); background:transparent; }
+  .pdot.on{ background:var(--teal); }
+  .pin-msg{ min-height:24px; font-family:var(--head); font-size:15px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--rust); }
+  .keypad{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; margin-top:8px; }
+  .key{
+    height:74px; border-radius:14px; background:var(--cream); border:2px solid var(--line);
+    font-family:var(--head); font-size:26px; font-weight:700; color:var(--ink);
+    box-shadow:3px 3px 0 rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center;
+  }
+  .key:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(0,0,0,.45); }
+  .key.wide{ grid-column:1 / -1; height:62px; background:var(--teal); color:var(--paper); font-size:20px; letter-spacing:.18em; text-transform:uppercase; }
+  .key.small{ font-size:16px; letter-spacing:.1em; text-transform:uppercase; background:var(--cream2); }
+</style>
+</head>
+<body>
+
+<div id="boot" class="boot"><div class="boot-inner">{{BOARD_NAME}}</div></div>
+
+<div id="app" class="app" hidden>
+  <header class="hdr">
+    <div class="hdr-brand">
+      <span class="brand-space" aria-hidden="true"></span>
+      <div class="brand-text">{{BOARD_NAME}}</div>
+    </div>
+
+    <div class="hdr-clock">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <circle cx="17" cy="17" r="13" fill="none" stroke="#4D9DE0" stroke-width="3"/>
+        <circle cx="17" cy="17" r="5" fill="#4FC3B5"/>
+      </svg>
+      <div class="clockwrap">
+        <div class="clock" id="clock">--:--</div>
+        <div class="dateline" id="dateline">&nbsp;</div>
+      </div>
+    </div>
+
+    <div class="hdr-actions">
+      <button type="button" class="pill on" id="btnMonth">Month</button>
+      <button type="button" class="pill" id="btnWeek">Week</button>
+      <button type="button" class="pill" id="btnDay">Day</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="left">
+      <div class="calbar">
+        <button type="button" class="nav" id="btnPrev" aria-label="Previous">&#8249;</button>
+        <div class="calbar-title" id="calTitle"></div>
+        <button type="button" class="nav" id="btnNext" aria-label="Next">&#8250;</button>
+      </div>
+
+      <div id="monthWrap" class="calcard">
+        <div class="weekdays" id="weekdays"></div>
+        <div class="grid" id="monthGrid"></div>
+      </div>
+
+      <div id="weekWrap" class="weekwrap" hidden>
+        <div class="weeklist" id="weekList"></div>
+      </div>
+
+      <div id="dayWrap" class="daywrap" hidden>
+        <div class="daylist" id="dayList"></div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="rtabs" role="tablist" aria-label="Right rail">
+        <button type="button" class="rtab on" id="tabWeather" role="tab" aria-selected="true" aria-controls="weatherCard">Weather</button>
+        <button type="button" class="rtab" id="tabGroceries" role="tab" aria-selected="false" aria-controls="groceryCard">Groceries</button>
+      </div>
+
+      <div class="card" id="weatherCard" role="tabpanel" aria-labelledby="tabWeather">
+        <div class="w-callout" id="wCallout" hidden></div>
+        <div class="weather">
+          <div class="w-main">
+            <div class="w-temp" id="wTemp">--&deg;</div>
+            <div class="w-label" id="wLabel">Weather unavailable</div>
+            <div class="w-stats">
+              <span class="stat" id="wHL"></span>
+              <span class="stat teal" id="wPrecip"></span>
+            </div>
+          </div>
+          <span class="w-icon" id="wIcon" aria-hidden="true"></span>
+        </div>
+        <div class="w-days" id="wDays" hidden></div>
+        <div class="w-moon" id="wMoon" hidden>
+          <span class="w-mglyph" id="wMoonGlyph" aria-hidden="true"></span>
+          <span class="w-mtext" id="wMoonText"></span>
+        </div>
+        <span class="corner-motif" id="cornerMotif" aria-hidden="true"></span>
+      </div>
+
+      <div class="card grocery" id="groceryCard" role="tabpanel" aria-labelledby="tabGroceries" hidden>
+        <div class="card-hd">
+          <span class="card-title">Groceries</span>
+          <span class="count" id="groceryCount">0 items</span>
+        </div>
+        <form id="groceryForm" class="gform" autocomplete="off" novalidate>
+          <input id="groceryInput" class="ginput" type="text" placeholder="Add item" autocomplete="off" autocorrect="off" autocapitalize="sentences" enterkeyhint="done" aria-label="Grocery item">
+          <button type="submit" class="gbtn" id="groceryBtn">Add</button>
+        </form>
+        <div id="groceryMsg" class="gmsg" role="status" aria-live="polite"></div>
+        <div id="groceryList" class="glist"></div>
+      </div>
+
+    </aside>
+  </main>
+</div>
+
+<div id="offline" class="offline" hidden>Offline &mdash; retrying</div>
+
+<div id="nightOverlay" class="nightwrap" hidden aria-hidden="true">
+  <div class="n-time" id="nTime"></div>
+  <div class="n-date" id="nDate"></div>
+  <div class="n-line" id="nLine"></div>
+</div>
+
+<div id="pinOverlay" class="overlay" hidden>
+  <div class="overlay-deco" aria-hidden="true">
+    <svg width="220" height="220" viewBox="0 0 100 100" style="position:absolute;left:-40px;top:-30px;">
+      <circle cx="30" cy="30" r="24" fill="#4D9DE0" stroke="#06161D" stroke-width="2"/>
+    </svg>
+    <svg width="260" height="260" viewBox="0 0 100 100" style="position:absolute;right:-60px;bottom:-60px;">
+      <path d="M6 62 Q50 18 94 62 Q50 86 6 62 Z" fill="#2E7D74" stroke="#06161D" stroke-width="2"/>
+    </svg>
+    <svg width="130" height="130" viewBox="0 0 100 100" style="position:absolute;left:8%;bottom:10%;">
+      <circle cx="50" cy="50" r="30" fill="#8FB07A" stroke="#06161D" stroke-width="2"/>
+    </svg>
+  </div>
+  <div class="pinbox">
+    <div class="pin-title">Enter PIN</div>
+    <div class="pin-dots" id="pinDots" aria-hidden="true"></div>
+    <div class="pin-msg" id="pinMsg"></div>
+    <div class="keypad" id="keypad">
+      <button type="button" class="key" data-d="1">1</button>
+      <button type="button" class="key" data-d="2">2</button>
+      <button type="button" class="key" data-d="3">3</button>
+      <button type="button" class="key" data-d="4">4</button>
+      <button type="button" class="key" data-d="5">5</button>
+      <button type="button" class="key" data-d="6">6</button>
+      <button type="button" class="key" data-d="7">7</button>
+      <button type="button" class="key" data-d="8">8</button>
+      <button type="button" class="key" data-d="9">9</button>
+      <button type="button" class="key small" data-act="clear">Clear</button>
+      <button type="button" class="key" data-d="0">0</button>
+      <button type="button" class="key small" data-act="back" aria-label="Backspace">&#9003;</button>
+      <button type="button" class="key wide" data-act="ok">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  var WEEKDAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var MAX_CHIPS = 3;
+  var POLL_MS = 60000;
+  var RETRY_MS = 15000;
+  var STALE_MS = 600000;
+  var DIM_NIGHT_IDLE_MS = 2 * 60000;   /* idle before the night clock appears (9pm-6am only) */
+  var NIGHT_START_H = 21, NIGHT_END_H = 6;
+
+  var state = {
+    data: null,
+    index: {},
+    view: 'month',
+    month: { y: 2026, m: 0 },
+    weekStart: null,
+    selected: null,
+    day: null,
+    lastRender: 0,
+    dayKey: null,
+    loadedMonth: null,
+    wantMonth: null,
+    version: null,
+    reloadPending: false,
+    tab: 'weather',
+    dim: false,
+    dimNight: false,
+    lastTouch: Date.now(),
+    adding: false,
+    msgTimer: null,
+    todayCache: null
+  };
+
+  var gateVisible = false;
+  var pollTimer = null;
+  var pin = '';
+  var pinBusy = false;
+
+  /* ---------- helpers ---------- */
+
+  function pad2(n){ return n < 10 ? '0' + n : '' + n; }
+
+  function dateKey(d){
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function parseKey(k){
+    var p = String(k || '').split('-');
+    var y = parseInt(p[0], 10);
+    var m = parseInt(p[1], 10);
+    var d = parseInt(p[2], 10);
+    if (isNaN(y)) y = 1970;
+    if (isNaN(m)) m = 1;
+    if (isNaN(d)) d = 1;
+    return new Date(y, m - 1, d);
+  }
+
+  function startOfWeek(d){
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() - x.getDay());   /* Sunday on/before d */
+    return x;
+  }
+
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+
+  function hexToRgb(hex){
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    if (h.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(h)) return [44, 122, 117];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  function textOn(hex){
+    var c = hexToRgb(hex);
+    var lum = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+    return lum > 0.5 ? '#0B1B23' : '#F2F9F6';
+  }
+
+  function fmtTime(iso){
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours();
+    var m = d.getMinutes();
+    var ap = h < 12 ? 'am' : 'pm';
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return h12 + ':' + pad2(m) + ' ' + ap;
+  }
+
+  function fmtChipTime(iso){
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours();
+    var m = d.getMinutes();
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return h12 + ':' + pad2(m);
+  }
+
+  function fmtTemp(v){
+    return (typeof v === 'number' && isFinite(v)) ? Math.round(v) + '\u00B0' : '--\u00B0';
+  }
+
+  function calColor(id){
+    var cals = (state.data && state.data.calendars) || [];
+    for (var i = 0; i < cals.length; i++){
+      if (cals[i] && cals[i].id === id && cals[i].color) return cals[i].color;
+    }
+    return '#4FC3B5';
+  }
+
+  /* Font Awesome Free 6.5.2 icons (CC BY 4.0, fonticons.com) converted to inline paths. */
+  var FA_ICONS = {
+    "sun": ["0 0 512 512", "M361.5 1.2c5 2.1 8.6 6.6 9.6 11.9L391 121l107.9 19.8c5.3 1 9.8 4.6 11.9 9.6s1.5 10.7-1.6 15.2L446.9 256l62.3 90.3c3.1 4.5 3.7 10.2 1.6 15.2s-6.6 8.6-11.9 9.6L391 391 371.1 498.9c-1 5.3-4.6 9.8-9.6 11.9s-10.7 1.5-15.2-1.6L256 446.9l-90.3 62.3c-4.5 3.1-10.2 3.7-15.2 1.6s-8.6-6.6-9.6-11.9L121 391 13.1 371.1c-5.3-1-9.8-4.6-11.9-9.6s-1.5-10.7 1.6-15.2L65.1 256 2.8 165.7c-3.1-4.5-3.7-10.2-1.6-15.2s6.6-8.6 11.9-9.6L121 121 140.9 13.1c1-5.3 4.6-9.8 9.6-11.9s10.7-1.5 15.2 1.6L256 65.1 346.3 2.8c4.5-3.1 10.2-3.7 15.2-1.6zM160 256a96 96 0 1 1 192 0 96 96 0 1 1 -192 0zm224 0a128 128 0 1 0 -256 0 128 128 0 1 0 256 0z"],
+    "cloud-sun": ["0 0 640 512", "M294.2 1.2c5.1 2.1 8.7 6.7 9.6 12.1l14.1 84.7 84.7 14.1c5.4 .9 10 4.5 12.1 9.6s1.5 10.9-1.6 15.4l-38.5 55c-2.2-.1-4.4-.2-6.7-.2c-23.3 0-45.1 6.2-64 17.1l0-1.1c0-53-43-96-96-96s-96 43-96 96s43 96 96 96c8.1 0 15.9-1 23.4-2.9c-36.6 18.1-63.3 53.1-69.8 94.9l-24.4 17c-4.5 3.1-10.3 3.8-15.4 1.6s-8.7-6.7-9.6-12.1L98.1 317.9 13.4 303.8c-5.4-.9-10-4.5-12.1-9.6s-1.5-10.9 1.6-15.4L52.5 208 2.9 137.2c-3.2-4.5-3.8-10.3-1.6-15.4s6.7-8.7 12.1-9.6L98.1 98.1l14.1-84.7c.9-5.4 4.5-10 9.6-12.1s10.9-1.5 15.4 1.6L208 52.5 278.8 2.9c4.5-3.2 10.3-3.8 15.4-1.6zM144 208a64 64 0 1 1 128 0 64 64 0 1 1 -128 0zM639.9 431.9c0 44.2-35.8 80-80 80H288c-53 0-96-43-96-96c0-47.6 34.6-87 80-94.6l0-1.3c0-53 43-96 96-96c34.9 0 65.4 18.6 82.2 46.4c13-9.1 28.8-14.4 45.8-14.4c44.2 0 80 35.8 80 80c0 5.9-.6 11.7-1.9 17.2c37.4 6.7 65.8 39.4 65.8 78.7z"],
+    "cloud": ["0 0 640 512", "M0 336c0 79.5 64.5 144 144 144H512c70.7 0 128-57.3 128-128c0-61.9-44-113.6-102.4-125.4c4.1-10.7 6.4-22.4 6.4-34.6c0-53-43-96-96-96c-19.7 0-38.1 6-53.3 16.2C367 64.2 315.3 32 256 32C167.6 32 96 103.6 96 192c0 2.7 .1 5.4 .2 8.1C40.2 219.8 0 273.2 0 336z"],
+    "smog": ["0 0 640 512", "M32 144c0 79.5 64.5 144 144 144H299.3c22.6 19.9 52.2 32 84.7 32s62.1-12.1 84.7-32H496c61.9 0 112-50.1 112-112s-50.1-112-112-112c-10.7 0-21 1.5-30.8 4.3C443.8 27.7 401.1 0 352 0c-32.6 0-62.4 12.2-85.1 32.3C242.1 12.1 210.5 0 176 0C96.5 0 32 64.5 32 144zM616 368H280c-13.3 0-24 10.7-24 24s10.7 24 24 24H616c13.3 0 24-10.7 24-24s-10.7-24-24-24zm-64 96H440c-13.3 0-24 10.7-24 24s10.7 24 24 24H552c13.3 0 24-10.7 24-24s-10.7-24-24-24zm-192 0H24c-13.3 0-24 10.7-24 24s10.7 24 24 24H360c13.3 0 24-10.7 24-24s-10.7-24-24-24zM224 392c0-13.3-10.7-24-24-24H96c-13.3 0-24 10.7-24 24s10.7 24 24 24H200c13.3 0 24-10.7 24-24z"],
+    "cloud-rain": ["0 0 512 512", "M96 320c-53 0-96-43-96-96c0-42.5 27.6-78.6 65.9-91.2C64.7 126.1 64 119.1 64 112C64 50.1 114.1 0 176 0c43.1 0 80.5 24.3 99.2 60c14.7-17.1 36.5-28 60.8-28c44.2 0 80 35.8 80 80c0 5.5-.6 10.8-1.6 16c.5 0 1.1 0 1.6 0c53 0 96 43 96 96s-43 96-96 96H96zm-6.8 52c1.3-2.5 3.9-4 6.8-4s5.4 1.5 6.8 4l35.1 64.6c4.1 7.5 6.2 15.8 6.2 24.3v3c0 26.5-21.5 48-48 48s-48-21.5-48-48v-3c0-8.5 2.1-16.9 6.2-24.3L89.2 372zm160 0c1.3-2.5 3.9-4 6.8-4s5.4 1.5 6.8 4l35.1 64.6c4.1 7.5 6.2 15.8 6.2 24.3v3c0 26.5-21.5 48-48 48s-48-21.5-48-48v-3c0-8.5 2.1-16.9 6.2-24.3L249.2 372zm124.9 64.6L409.2 372c1.3-2.5 3.9-4 6.8-4s5.4 1.5 6.8 4l35.1 64.6c4.1 7.5 6.2 15.8 6.2 24.3v3c0 26.5-21.5 48-48 48s-48-21.5-48-48v-3c0-8.5 2.1-16.9 6.2-24.3z"],
+    "cloud-showers-heavy": ["0 0 512 512", "M96 320c-53 0-96-43-96-96c0-42.5 27.6-78.6 65.9-91.2C64.7 126.1 64 119.1 64 112C64 50.1 114.1 0 176 0c43.1 0 80.5 24.3 99.2 60c14.7-17.1 36.5-28 60.8-28c44.2 0 80 35.8 80 80c0 5.5-.6 10.8-1.6 16c.5 0 1.1 0 1.6 0c53 0 96 43 96 96s-43 96-96 96H96zM81.5 353.9c12.2 5.2 17.8 19.3 12.6 31.5l-48 112c-5.2 12.2-19.3 17.8-31.5 12.6S-3.3 490.7 1.9 478.5l48-112c5.2-12.2 19.3-17.8 31.5-12.6zm120 0c12.2 5.2 17.8 19.3 12.6 31.5l-48 112c-5.2 12.2-19.3 17.8-31.5 12.6s-17.8-19.3-12.6-31.5l48-112c5.2-12.2 19.3-17.8 31.5-12.6zm244.6 31.5l-48 112c-5.2 12.2-19.3 17.8-31.5 12.6s-17.8-19.3-12.6-31.5l48-112c5.2-12.2 19.3-17.8 31.5-12.6s17.8 19.3 12.6 31.5zM313.5 353.9c12.2 5.2 17.8 19.3 12.6 31.5l-48 112c-5.2 12.2-19.3 17.8-31.5 12.6s-17.8-19.3-12.6-31.5l48-112c5.2-12.2 19.3-17.8 31.5-12.6z"],
+    "icicles": ["0 0 512 512", "M75.8 304.8L1 35.7c-.7-2.5-1-5-1-7.5C0 12.6 12.6 0 28.2 0H482.4C498.8 0 512 13.2 512 29.6c0 1.6-.1 3.3-.4 4.9L434.6 496.1c-1.5 9.2-9.5 15.9-18.8 15.9c-9.2 0-17.1-6.6-18.7-15.6L336 160 307.2 303.9c-1.9 9.3-10.1 16.1-19.6 16.1c-9.2 0-17.2-6.2-19.4-15.1L240 192 210.6 368.2c-1.5 9.1-9.4 15.8-18.6 15.8s-17.1-6.7-18.6-15.8L144 192 115.9 304.3c-2.3 9.2-10.6 15.7-20.1 15.7c-9.3 0-17.5-6.2-20-15.2z"],
+    "snowflake": ["0 0 448 512", "M224 0c17.7 0 32 14.3 32 32V62.1l15-15c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9l-49 49v70.3l61.4-35.8 17.7-66.1c3.4-12.8 16.6-20.4 29.4-17s20.4 16.6 17 29.4l-5.2 19.3 23.6-13.8c15.3-8.9 34.9-3.7 43.8 11.5s3.8 34.9-11.5 43.8l-25.3 14.8 21.7 5.8c12.8 3.4 20.4 16.6 17 29.4s-16.6 20.4-29.4 17l-67.7-18.1L287.5 256l60.9 35.5 67.7-18.1c12.8-3.4 26 4.2 29.4 17s-4.2 26-17 29.4l-21.7 5.8 25.3 14.8c15.3 8.9 20.4 28.5 11.5 43.8s-28.5 20.4-43.8 11.5l-23.6-13.8 5.2 19.3c3.4 12.8-4.2 26-17 29.4s-26-4.2-29.4-17l-17.7-66.1L256 311.7v70.3l49 49c9.4 9.4 9.4 24.6 0 33.9s-24.6 9.4-33.9 0l-15-15V480c0 17.7-14.3 32-32 32s-32-14.3-32-32V449.9l-15 15c-9.4 9.4-24.6 9.4-33.9 0s-9.4-24.6 0-33.9l49-49V311.7l-61.4 35.8-17.7 66.1c-3.4 12.8-16.6 20.4-29.4 17s-20.4-16.6-17-29.4l5.2-19.3L48.1 395.6c-15.3 8.9-34.9 3.7-43.8-11.5s-3.7-34.9 11.5-43.8l25.3-14.8-21.7-5.8c-12.8-3.4-20.4-16.6-17-29.4s16.6-20.4 29.4-17l67.7 18.1L160.5 256 99.6 220.5 31.9 238.6c-12.8 3.4-26-4.2-29.4-17s4.2-26 17-29.4l21.7-5.8L15.9 171.6C.6 162.7-4.5 143.1 4.4 127.9s28.5-20.4 43.8-11.5l23.6 13.8-5.2-19.3c-3.4-12.8 4.2-26 17-29.4s26 4.2 29.4 17l17.7 66.1L192 200.3V129.9L143 81c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l15 15V32c0-17.7 14.3-32 32-32z"],
+    "cloud-bolt": ["0 0 512 512", "M0 224c0 53 43 96 96 96h47.2L290 202.5c17.6-14.1 42.6-14 60.2 .2s22.8 38.6 12.8 58.8L333.7 320H352h64c53 0 96-43 96-96s-43-96-96-96c-.5 0-1.1 0-1.6 0c1.1-5.2 1.6-10.5 1.6-16c0-44.2-35.8-80-80-80c-24.3 0-46.1 10.9-60.8 28C256.5 24.3 219.1 0 176 0C114.1 0 64 50.1 64 112c0 7.1 .7 14.1 1.9 20.8C27.6 145.4 0 181.5 0 224zm330.1 3.6c-5.8-4.7-14.2-4.7-20.1-.1l-160 128c-5.3 4.2-7.4 11.4-5.1 17.8s8.3 10.7 15.1 10.7h70.1L177.7 488.8c-3.4 6.7-1.6 14.9 4.3 19.6s14.2 4.7 20.1 .1l160-128c5.3-4.2 7.4-11.4 5.1-17.8s-8.3-10.7-15.1-10.7H281.9l52.4-104.8c3.4-6.7 1.6-14.9-4.2-19.6z"],
+  };
+
+  /* ---------- data index ---------- */
+
+  function buildIndex(data){
+    var map = {};
+    var evs = (data && data.events) || [];
+    for (var i = 0; i < evs.length; i++){
+      var ev = evs[i];
+      if (!ev || !ev.date) continue;
+      var k = String(ev.date);
+      if (!map[k]) map[k] = [];
+      map[k].push(ev);
+    }
+    Object.keys(map).forEach(function(k){
+      map[k].sort(function(a, b){
+        var aa = !!a.allDay, bb = !!b.allDay;
+        if (aa !== bb) return aa ? -1 : 1;
+        if (aa && bb) return String(a.title || '').localeCompare(String(b.title || ''));
+        var ta = new Date(a.start).getTime();
+        var tb = new Date(b.start).getTime();
+        if (isNaN(ta)) ta = 0;
+        if (isNaN(tb)) tb = 0;
+        if (ta !== tb) return ta - tb;
+        return String(a.title || '').localeCompare(String(b.title || ''));
+      });
+    });
+    return map;
+  }
+
+  /* ---------- clock + guard ---------- */
+
+  function renderClock(){
+    var now = new Date();
+    var c = document.getElementById('clock');
+    if (c){
+      var h24 = now.getHours();
+      var h12 = h24 % 12;
+      if (h12 === 0) h12 = 12;
+      c.textContent = h12 + ':' + pad2(now.getMinutes());
+      var ap = el('span', 'ampm', h24 < 12 ? 'AM' : 'PM');
+      c.appendChild(ap);
+    }
+    var k = dateKey(now);
+    if (state.dayKey && k !== state.dayKey){
+      state.dayKey = k;
+      state.selected = k;
+      state.day = k;
+      if (state.view === 'month') state.month = { y: now.getFullYear(), m: now.getMonth() };
+      state.weekStart = startOfWeek(now);
+      syncMonth();
+      if (state.data) renderAll();
+    }
+    state.dayKey = k;
+  }
+
+  function tickGuards(){
+    var now = new Date();
+    if (state.dim){
+      if (gateVisible) exitDim();
+      else if (state.dimNight && !inNightWindow(now)){ exitDim(); state.lastTouch = Date.now(); }
+      else renderDim();
+    } else if (!gateVisible && inNightWindow(now) && state.lastTouch && (Date.now() - state.lastTouch) > DIM_NIGHT_IDLE_MS){
+      enterDim();
+    }
+    if (state.reloadPending && !state.dim){
+      var g = document.getElementById('groceryInput');
+      if (!g || !g.value || !g.value.trim()){
+        state.reloadPending = false;
+        location.reload();
+        return;
+      }
+    }
+    if (!state.dim && !gateVisible && state.lastRender && (Date.now() - state.lastRender) > STALE_MS){
+      location.reload();
+      return;
+    }
+    if (!state.dim && now.getHours() === 4 && now.getMinutes() < 15){
+      var k = dateKey(now);
+      var seen = null;
+      try { seen = localStorage.getItem('board_night_reload'); } catch (e) { seen = null; }
+      if (seen !== k){
+        try { localStorage.setItem('board_night_reload', k); } catch (e) { /* ignore */ }
+        location.reload();
+      }
+    }
+  }
+
+  /* ---------- night dim ---------- */
+
+  function inNightWindow(now){
+    var h = now.getHours();
+    return h >= NIGHT_START_H || h < NIGHT_END_H;
+  }
+
+  function nextEvent(now){
+    var list = state.index && state.index[dateKey(now)];
+    if (!list) return null;
+    for (var i = 0; i < list.length; i++){
+      var ev = list[i];
+      if (!ev || ev.allDay) continue;
+      var s = new Date(ev.start), e = new Date(ev.end || ev.start);
+      if (isNaN(s.getTime()) || isNaN(e.getTime())) continue;
+      if (e > now) return ev;
+    }
+    return null;
+  }
+
+  function renderDim(){
+    var now = new Date();
+    var h = now.getHours(), h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    document.getElementById('nTime').textContent = h12 + ':' + pad2(now.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM');
+    document.getElementById('nDate').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    var bits = [];
+    var w = state.data && state.data.weather;
+    if (w) bits.push(fmtTemp(w.tempF) + ' ' + (w.label || ''));
+    var ev = nextEvent(now);
+    if (ev) bits.push(fmtTime(ev.start) + '  ' + (ev.title || ''));
+    document.getElementById('nLine').textContent = bits.join('   \u00B7   ');
+  }
+
+  function enterDim(){
+    if (state.dim || gateVisible) return;
+    state.dim = true;
+    state.dimNight = inNightWindow(new Date());
+    document.getElementById('nightOverlay').hidden = false;
+    try { sessionStorage.setItem('board_dim', '1'); } catch (e) { /* ignore */ }
+    renderDim();
+  }
+
+  function exitDim(){
+    state.dim = false;
+    state.dimNight = false;
+    document.getElementById('nightOverlay').hidden = true;
+    try { sessionStorage.removeItem('board_dim'); } catch (e) { /* ignore */ }
+  }
+
+  function wakeFromDim(){
+    state.lastTouch = Date.now();
+    if (state.dim) exitDim();
+  }
+
+  /* ---------- PIN gate ---------- */
+
+  function setPinMsg(t){
+    var m = document.getElementById('pinMsg');
+    if (m) m.textContent = t || '';
+  }
+
+  function renderPin(){
+    var box = document.getElementById('pinDots');
+    if (!box) return;
+    box.textContent = '';
+    for (var i = 0; i < 4; i++){
+      box.appendChild(el('span', 'pdot' + (i < pin.length ? ' on' : '')));
+    }
+  }
+
+  function showGate(){
+    gateVisible = true;
+    pin = '';
+    pinBusy = false;
+    document.getElementById('pinOverlay').hidden = false;
+    document.getElementById('app').hidden = true;
+    document.getElementById('boot').hidden = true;
+    state.lastTouch = Date.now();
+    setPinMsg('');
+    renderPin();
+    if (pollTimer){ clearTimeout(pollTimer); pollTimer = null; }
+  }
+
+  function hideGate(){
+    gateVisible = false;
+    document.getElementById('pinOverlay').hidden = true;
+  }
+
+  function pinPress(ch){
+    if (pinBusy) return;
+    if (pin.length >= 4) return;
+    setPinMsg('');
+    pin += String(ch);
+    renderPin();
+    if (pin.length >= 4) submitPin();
+  }
+
+  function pinBack(){
+    if (pinBusy) return;
+    setPinMsg('');
+    pin = pin.slice(0, -1);
+    renderPin();
+  }
+
+  function pinClear(){
+    if (pinBusy) return;
+    setPinMsg('');
+    pin = '';
+    renderPin();
+  }
+
+  function submitPin(){
+    if (pinBusy) return;
+    if (pin.length === 0) return;
+    pinBusy = true;
+    setPinMsg('');
+    fetch('/api/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: pin })
+    }).then(function(res){
+      return res.json().then(function(j){ return { ok: res.ok, body: j }; }, function(){ return { ok: res.ok, body: null }; });
+    }).then(function(r){
+      pinBusy = false;
+      if (r.ok && r.body && r.body.ok){
+        pin = '';
+        renderPin();
+        hideGate();
+        document.getElementById('app').hidden = false;
+        refresh().then(function(res){
+          if (res === 'ok') startPolling(POLL_MS);
+          else if (res === 'fail') startPolling(RETRY_MS);
+        });
+      } else {
+        pin = '';
+        renderPin();
+        setPinMsg('Wrong PIN');
+      }
+    }).catch(function(){
+      pinBusy = false;
+      pin = '';
+      renderPin();
+      setPinMsg('Offline \u2014 try again');
+    });
+  }
+
+  function onKeyTap(e){
+    var b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    var d = b.getAttribute('data-d');
+    if (d !== null && d !== undefined && d !== ''){
+      pinPress(d);
+      return;
+    }
+    var act = b.getAttribute('data-act');
+    if (act === 'clear') pinClear();
+    else if (act === 'back') pinBack();
+    else if (act === 'ok') submitPin();
+  }
+
+  function onKeyDown(e){
+    if (!gateVisible) return;
+    var k = e.key;
+    if (k && k.length === 1 && k >= '0' && k <= '9'){ pinPress(k); e.preventDefault(); }
+    else if (k === 'Backspace'){ pinBack(); e.preventDefault(); }
+    else if (k === 'Enter'){ submitPin(); e.preventDefault(); }
+    else if (k === 'Escape' || k === 'c' || k === 'C'){ pinClear(); }
+  }
+
+  /* ---------- network ---------- */
+
+  function setOffline(on){
+    var b = document.getElementById('offline');
+    if (b) b.hidden = !on;
+  }
+
+  function refresh(){
+    var url = '/api/board';
+    if (state.wantMonth) url += '?month=' + encodeURIComponent(state.wantMonth);
+    return fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+      .then(function(res){
+        if (res.status === 401){ showGate(); return 'unauth'; }
+        if (!res.ok){ setOffline(true); return 'fail'; }
+        return res.json().then(function(data){
+          state.data = data || {};
+          state.index = buildIndex(state.data);
+          state.loadedMonth = (state.data && state.data.month) || state.wantMonth;
+          state.lastRender = Date.now();
+          /* keep today's events for the decoration, even after browsing to another month */
+          var nowT = new Date();
+          var mkT = nowT.getFullYear() + '-' + pad2(nowT.getMonth() + 1);
+          if (state.loadedMonth === mkT){
+            var tkT = dateKey(nowT);
+            state.todayCache = { key: tkT, events: state.index[tkT] || [] };
+          }
+          var ver = state.data && state.data.version;
+          if (state.version && ver && ver !== state.version){
+            var gi = document.getElementById('groceryInput');
+            if (gi && gi.value && gi.value.trim()){
+              state.reloadPending = true;
+            } else if (state.dim){
+              state.reloadPending = true;
+            } else {
+              location.reload();
+              return 'reload';
+            }
+          }
+          if (ver) state.version = ver;
+          setOffline(false);
+          document.getElementById('boot').hidden = true;
+          document.getElementById('app').hidden = false;
+          renderAll();
+          return 'ok';
+        });
+      })
+      .catch(function(){
+        setOffline(true);
+        return 'fail';
+      });
+  }
+
+  function startPolling(ms){
+    if (pollTimer){ clearTimeout(pollTimer); pollTimer = null; }
+    if (gateVisible) return;
+    pollTimer = setTimeout(pollTick, typeof ms === 'number' ? ms : POLL_MS);
+  }
+
+  function pollTick(){
+    pollTimer = null;
+    if (gateVisible) return;
+    refresh().then(function(res){
+      if (res === 'ok') startPolling(POLL_MS);
+      else if (res === 'fail') startPolling(RETRY_MS);
+    });
+  }
+
+  /* ---------- rendering ---------- */
+
+  function buildWeekdayHeader(){
+    var wd = document.getElementById('weekdays');
+    wd.textContent = '';
+    for (var i = 0; i < 7; i++) wd.appendChild(el('span', null, WEEKDAYS[i]));
+  }
+
+  function chipEl(ev){
+    var color = calColor(ev.calendarId);
+    var allDay = !!ev.allDay;
+    var s = el('span', 'chip ' + (allDay ? 'allday' : 'timed'));
+    var title = ev.title || '(untitled)';
+    if (allDay){
+      s.style.backgroundColor = color;
+      s.style.color = textOn(color);
+      s.textContent = title;
+    } else {
+      var rgb = hexToRgb(color);
+      s.style.backgroundColor = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.16)';
+      s.style.borderLeftColor = color;
+      s.textContent = fmtChipTime(ev.start) + ' ' + title;
+    }
+    return s;
+  }
+
+  function fillDayCell(cell, evs){
+    if (!evs.length) return;
+    var allDay = [], timed = [];
+    for (var i = 0; i < evs.length; i++){
+      if (evs[i].allDay) allDay.push(evs[i]);
+      else timed.push(evs[i]);
+    }
+    var shownAll = allDay.slice(0, MAX_CHIPS);
+    var room = MAX_CHIPS - shownAll.length;
+    var shownTimed = room > 0 ? timed.slice(0, room) : [];
+    var hidden = (allDay.length - shownAll.length) + (timed.length - shownTimed.length);
+    var wrap = el('span', 'chips');
+    for (var a = 0; a < shownAll.length; a++) wrap.appendChild(chipEl(shownAll[a]));
+    for (var t = 0; t < shownTimed.length; t++) wrap.appendChild(chipEl(shownTimed[t]));
+    cell.appendChild(wrap);
+    if (hidden > 0) cell.appendChild(el('span', 'more', '+' + hidden + ' more'));
+  }
+
+  function renderMonth(){
+    var todayKey = dateKey(new Date());
+    var y = state.month.y, m = state.month.m;
+    var first = new Date(y, m, 1);
+    var offset = first.getDay();   /* Sunday-first grid */
+    var grid = document.getElementById('monthGrid');
+    grid.textContent = '';
+    var idx = state.index || {};
+    for (var i = 0; i < 42; i++){
+      var d = new Date(y, m, 1 - offset + i);
+      var k = dateKey(d);
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      var cls = 'day';
+      if (d.getMonth() !== m) cls += ' out';
+      if (k === todayKey) cls += ' today';
+      if (k === state.selected) cls += ' sel';
+      cell.className = cls;
+      cell.setAttribute('data-date', k);
+      cell.setAttribute('aria-label', d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }));
+      cell.appendChild(el('span', 'daynum', d.getDate()));
+      fillDayCell(cell, idx[k] || []);
+      grid.appendChild(cell);
+    }
+    document.getElementById('calTitle').textContent = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  }
+
+  function calName(id){
+    var cals = (state.data && state.data.calendars) || [];
+    for (var i = 0; i < cals.length; i++){
+      if (cals[i] && cals[i].id === id) return cals[i].name || '';
+    }
+    return '';
+  }
+
+  function fmtRange(ev){
+    if (ev.allDay) return 'All day';
+    var s = new Date(ev.start);
+    var e = new Date(ev.end);
+    if (isNaN(s.getTime())) return '';
+    var a = fmtTime(ev.start);
+    if (isNaN(e.getTime()) || e.getTime() <= s.getTime()) return a;
+    var sameHalf = (s.getHours() < 12) === (e.getHours() < 12);
+    var b = fmtTime(ev.end);
+    if (sameHalf) b = b.replace(/\s?(am|pm)$/, '');
+    return sameHalf ? (b + ' \u2013 ' + a) : (a + ' \u2013 ' + b);
+  }
+
+  function dayEventRow(ev){
+    var row = el('div', 'dev' + (ev.allDay ? ' allday' : ''));
+    var bar = el('div', 'devbar');
+    bar.style.backgroundColor = calColor(ev.calendarId);
+    row.appendChild(bar);
+    row.appendChild(el('div', 'devtime', fmtRange(ev)));
+    var main = el('div', 'devmain');
+    main.appendChild(el('div', 'devtitle', ev.title || '(untitled)'));
+    var cname = calName(ev.calendarId);
+    if (cname) main.appendChild(el('div', 'devcal', cname));
+    row.appendChild(main);
+    return row;
+  }
+
+  function renderDay(){
+    var k = state.day || state.selected || dateKey(new Date());
+    state.day = k;
+    var d = parseKey(k);
+    var title = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    if (k === dateKey(new Date())) title = 'Today \u00B7 ' + title;
+    document.getElementById('calTitle').textContent = title;
+    var list = document.getElementById('dayList');
+    list.textContent = '';
+    var evs = (state.index || {})[k] || [];
+    if (!evs.length){
+      list.appendChild(el('div', 'daynone', 'No events'));
+      return;
+    }
+    for (var i = 0; i < evs.length; i++) list.appendChild(dayEventRow(evs[i]));
+  }
+
+  function weekEventRow(ev){
+    var n = el('div', 'wev');
+    var bar = el('div', 'wbar');
+    bar.style.backgroundColor = calColor(ev.calendarId);
+    n.appendChild(bar);
+    n.appendChild(el('div', 'wtime', ev.allDay ? 'All day' : fmtTime(ev.start)));
+    n.appendChild(el('div', 'wtitle', ev.title || '(untitled)'));
+    return n;
+  }
+
+  function renderWeek(){
+    var todayKey = dateKey(new Date());
+    var ws = state.weekStart || startOfWeek(new Date());
+    var idx = state.index || {};
+    var list = document.getElementById('weekList');
+    list.textContent = '';
+    for (var i = 0; i < 7; i++){
+      var d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i);
+      var k = dateKey(d);
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'wrow' + (k === todayKey ? ' today' : '');
+      row.setAttribute('data-date', k);
+      row.setAttribute('aria-label', 'Open ' + d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }));
+      var dayCol = el('div', 'wday');
+      dayCol.appendChild(el('div', 'wdname', WEEKDAYS[i]));
+      dayCol.appendChild(el('div', 'wddate', d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })));
+      row.appendChild(dayCol);
+      var evBox = el('div', 'wevs');
+      var evs = idx[k] || [];
+      if (!evs.length){
+        evBox.appendChild(el('div', 'wnone', '\u2014'));
+      } else {
+        for (var j = 0; j < evs.length; j++) evBox.appendChild(weekEventRow(evs[j]));
+      }
+      row.appendChild(evBox);
+      list.appendChild(row);
+    }
+    var we = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 6);
+    var label = ws.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' \u2013 ' +
+      we.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    document.getElementById('calTitle').textContent = label;
+  }
+
+  function groceriesOn(){
+    var f = state.data && state.data.features;
+    return !(f && f.groceries === false);
+  }
+
+  function setTab(t){
+    state.tab = (t === 'groceries' && groceriesOn()) ? 'groceries' : 'weather';
+    try { localStorage.setItem('board_tab', state.tab); } catch (e) { /* ignore */ }
+    renderTabs();
+  }
+
+  function renderTabs(){
+    var canGroceries = groceriesOn();
+    if (!canGroceries) state.tab = 'weather';
+    var g = canGroceries && state.tab === 'groceries';
+    var tw = document.getElementById('tabWeather');
+    var tg = document.getElementById('tabGroceries');
+    tg.hidden = !canGroceries;
+    tw.className = 'rtab' + (g ? '' : ' on');
+    tg.className = 'rtab' + (g ? ' on' : '');
+    tw.setAttribute('aria-selected', g ? 'false' : 'true');
+    tg.setAttribute('aria-selected', g ? 'true' : 'false');
+    document.getElementById('weatherCard').hidden = g;
+    document.getElementById('groceryCard').hidden = !g;
+  }
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function faSvg(name){
+    var spec = FA_ICONS[name] || FA_ICONS.cloud;
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', spec[0]);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', spec[1]);
+    svg.appendChild(p);
+    return svg;
+  }
+
+  function wmoIcon(code){
+    if (code === 0 || code === 1) return 'sun';
+    if (code === 2) return 'cloud-sun';
+    if (code === 3) return 'cloud';
+    if (code === 45 || code === 48) return 'smog';
+    if (code >= 51 && code <= 57) return 'cloud-rain';
+    if (code === 61) return 'cloud-rain';
+    if (code === 66 || code === 67) return 'icicles';
+    if (code >= 63 && code <= 65) return 'cloud-showers-heavy';
+    if (code >= 71 && code <= 77) return 'snowflake';
+    if (code === 80) return 'cloud-rain';
+    if (code >= 81 && code <= 82) return 'cloud-showers-heavy';
+    if (code === 85 || code === 86) return 'snowflake';
+    if (code >= 95) return 'cloud-bolt';
+    return 'cloud';
+  }
+
+  function iconColor(name){
+    if (name === 'sun' || name === 'cloud-sun' || name === 'cloud-bolt') return '#E8B84A';
+    if (name === 'snowflake' || name === 'icicles') return '#CFE6F2';
+    if (name === 'cloud' || name === 'smog') return '#9FC2CF';
+    return '#4D9DE0';
+  }
+
+  /* 0 new, 1 waxing crescent, 2 first quarter, 3 waxing gibbous, 4 full, 5 waning gibbous, 6 last quarter, 7 waning crescent */
+  var MOON_INDEX = { 'New moon': 0, 'Waxing crescent': 1, 'First quarter': 2, 'Waxing gibbous': 3,
+                     'Full moon': 4, 'Waning gibbous': 5, 'Last quarter': 6, 'Waning crescent': 7 };
+
+  function moonGlyph(p){
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    var r = 9, cx = 12, cy = 12, top = cy - r, bot = cy + r;
+    var disc = document.createElementNS(SVG_NS, 'circle');
+    disc.setAttribute('cx', cx); disc.setAttribute('cy', cy); disc.setAttribute('r', r);
+    disc.setAttribute('fill', '#0B1B23');
+    disc.setAttribute('stroke', 'rgba(228,240,236,.45)');
+    disc.setAttribute('stroke-width', '1.5');
+    svg.appendChild(disc);
+    if (p === 0) return svg;
+    if (p === 4){
+      var full = document.createElementNS(SVG_NS, 'circle');
+      full.setAttribute('cx', cx); full.setAttribute('cy', cy); full.setAttribute('r', r);
+      full.setAttribute('fill', 'currentColor');
+      svg.appendChild(full);
+      return svg;
+    }
+    var waxing = p < 4;
+    var gibbous = (p === 3 || p === 5);
+    var rx = Math.abs(Math.cos(Math.PI * p / 4)) * r;
+    var outerSweep = waxing ? 1 : 0;
+    var termSweep = gibbous ? (waxing ? 1 : 0) : (waxing ? 0 : 1);
+    var lit = document.createElementNS(SVG_NS, 'path');
+    lit.setAttribute('d', 'M ' + cx + ' ' + top +
+      ' A ' + r + ' ' + r + ' 0 0 ' + outerSweep + ' ' + cx + ' ' + bot +
+      ' A ' + rx.toFixed(2) + ' ' + r + ' 0 0 ' + termSweep + ' ' + cx + ' ' + top + ' Z');
+    lit.setAttribute('fill', 'currentColor');
+    svg.appendChild(lit);
+    return svg;
+  }
+
+  function renderMoon(m){
+    var box = document.getElementById('wMoon');
+    var glyph = document.getElementById('wMoonGlyph');
+    var text = document.getElementById('wMoonText');
+    glyph.textContent = '';
+    text.textContent = '';
+    if (!m || !m.phase){ box.hidden = true; return; }
+    box.hidden = false;
+    var idx = MOON_INDEX[m.phase];
+    if (typeof idx === 'number') glyph.appendChild(moonGlyph(idx));
+    text.appendChild(el('b', '', m.phase));
+    if (m.next && m.next.at){
+      var when = new Date(m.next.at);
+      var ds = isNaN(when.getTime()) ? '' : ' ' + when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      text.appendChild(document.createTextNode(' \u00B7 ' + (m.next.name || '') + ds));
+    }
+  }
+
+  /* ---------- decoration ----------
+   * A small pop of color for the day, from data the board already fetches.
+   * Triggers are tried in DECOR.order and the first that fires wins:
+   *   birthday  an all-day event on a configured birthday calendar
+   *             (data.decor.birthdayCalendars) with birthday / bday in the title
+   *   holiday   an event on a configured holiday calendar (data.decor.holidayCalendars)
+   *             matching an entry in DECOR.holidays
+   *   season    an equinox / solstice date in DECOR.seasons (local date)
+   *   moon      the full moon instant in data.moon (last or next)
+   * On a decorated day the weather card shows a banner (motif + greeting) and its
+   * corner motif, the header underline takes the accent, and today's cell gets a
+   * tinted background with an accent day number. On a plain day only the season's
+   * motif sits in the weather card corner.
+   * Add an occasion: an entry in DECOR.holidays (match, note, accent, motif).
+   * Give someone their own colors: DECOR.people['Firstname'] = {accent, motif}.
+   * New motif art goes in DECOR_ICONS (inline SVG parts, no external requests).
+   */
+
+  var DECOR = {
+    order: ['birthday', 'holiday', 'season', 'moon'],
+    colors: { winter: '#9FD3E8', spring: '#7ACB8F', summer: '#E8B84A', fall: '#E27D60' },
+    seasonMotif: { winter: 'snow', spring: 'blossom', summer: 'sun', fall: 'leaf' },
+    /* Equinox / solstice instants, UTC to the minute (timeanddate.com).
+       The local date of each instant is the day the board calls it out. */
+    seasons: [
+      { at: '2025-03-20T09:01:00Z', season: 'spring', note: 'FIRST DAY OF SPRING' },
+      { at: '2025-06-21T02:42:00Z', season: 'summer', note: 'FIRST DAY OF SUMMER' },
+      { at: '2025-09-22T18:19:00Z', season: 'fall',   note: 'FIRST DAY OF FALL' },
+      { at: '2025-12-21T15:03:00Z', season: 'winter', note: 'FIRST DAY OF WINTER' },
+      { at: '2026-03-20T14:46:00Z', season: 'spring', note: 'FIRST DAY OF SPRING' },
+      { at: '2026-06-21T08:24:00Z', season: 'summer', note: 'FIRST DAY OF SUMMER' },
+      { at: '2026-09-23T00:05:00Z', season: 'fall',   note: 'FIRST DAY OF FALL' },
+      { at: '2026-12-21T20:50:00Z', season: 'winter', note: 'FIRST DAY OF WINTER' },
+      { at: '2027-03-20T20:24:00Z', season: 'spring', note: 'FIRST DAY OF SPRING' },
+      { at: '2027-06-21T14:10:00Z', season: 'summer', note: 'FIRST DAY OF SUMMER' },
+      { at: '2027-09-23T06:01:00Z', season: 'fall',   note: 'FIRST DAY OF FALL' },
+      { at: '2027-12-22T02:42:00Z', season: 'winter', note: 'FIRST DAY OF WINTER' },
+      { at: '2028-03-20T02:17:00Z', season: 'spring', note: 'FIRST DAY OF SPRING' },
+      { at: '2028-06-20T20:02:00Z', season: 'summer', note: 'FIRST DAY OF SUMMER' },
+      { at: '2028-09-22T11:45:00Z', season: 'fall',   note: 'FIRST DAY OF FALL' },
+      { at: '2028-12-21T08:19:00Z', season: 'winter', note: 'FIRST DAY OF WINTER' },
+      { at: '2029-03-20T08:02:00Z', season: 'spring', note: 'FIRST DAY OF SPRING' },
+      { at: '2029-06-21T01:48:00Z', season: 'summer', note: 'FIRST DAY OF SUMMER' },
+      { at: '2029-09-22T17:38:00Z', season: 'fall',   note: 'FIRST DAY OF FALL' },
+      { at: '2029-12-21T14:14:00Z', season: 'winter', note: 'FIRST DAY OF WINTER' },
+      { at: '2030-03-20T13:51:00Z', season: 'spring', note: 'FIRST DAY OF SPRING' },
+      { at: '2030-06-21T07:31:00Z', season: 'summer', note: 'FIRST DAY OF SUMMER' },
+      { at: '2030-09-22T23:26:00Z', season: 'fall',   note: 'FIRST DAY OF FALL' },
+      { at: '2030-12-21T20:09:00Z', season: 'winter', note: 'FIRST DAY OF WINTER' },
+      { at: '2031-03-20T19:41:00Z', season: 'spring', note: 'FIRST DAY OF SPRING' },
+      { at: '2031-06-21T13:17:00Z', season: 'summer', note: 'FIRST DAY OF SUMMER' },
+      { at: '2031-09-23T05:15:00Z', season: 'fall',   note: 'FIRST DAY OF FALL' },
+      { at: '2031-12-22T01:55:00Z', season: 'winter', note: 'FIRST DAY OF WINTER' },
+      { at: '2032-03-20T01:21:00Z', season: 'spring', note: 'FIRST DAY OF SPRING' },
+      { at: '2032-06-20T19:08:00Z', season: 'summer', note: 'FIRST DAY OF SUMMER' },
+      { at: '2032-09-22T11:10:00Z', season: 'fall',   note: 'FIRST DAY OF FALL' },
+      { at: '2032-12-21T07:55:00Z', season: 'winter', note: 'FIRST DAY OF WINTER' }
+    ],
+    birthday: { accent: '#F2B544', motif: 'balloon' },
+    people: {},
+    holidays: [
+      { match: /^new year'?s eve$/i,      note: "NEW YEAR'S EVE",       accent: '#E8C15A', motif: 'sparkle' },
+      { match: /^new year'?s day$/i,      note: 'HAPPY NEW YEAR',       accent: '#E8C15A', motif: 'sparkle' },
+      { match: /^valentine'?s day$/i,     note: "VALENTINE'S DAY",      accent: '#F07A93', motif: 'heart' },
+      { match: /^st\.? patrick'?s day$/i, note: "ST. PATRICK'S DAY",    accent: '#5AC96A', motif: 'shamrock' },
+      { match: /^easter sunday$/i,        note: 'HAPPY EASTER',         accent: '#8FD6A6', motif: 'blossom' },
+      { match: /^mother'?s day$/i,        note: "HAPPY MOTHER'S DAY",   accent: '#F07A93', motif: 'heart' },
+      { match: /^father'?s day$/i,        note: "HAPPY FATHER'S DAY",   accent: '#4D9DE0', motif: 'sparkle' },
+      { match: /^independence day/i,      note: 'HAPPY FOURTH OF JULY', accent: '#E05555', motif: 'sparkle' },
+      { match: /^halloween$/i,            note: 'HALLOWEEN',            accent: '#F08A3C', motif: 'pumpkin' },
+      { match: /^thanksgiving day$/i,     note: 'HAPPY THANKSGIVING',   accent: '#E0A458', motif: 'leaf' },
+      { match: /^christmas eve$/i,        note: 'CHRISTMAS EVE',        accent: '#E05555', motif: 'tree' },
+      { match: /^christmas day$/i,        note: 'MERRY CHRISTMAS',      accent: '#E05555', motif: 'tree' }
+    ],
+    moon: { note: 'FULL MOON', accent: '#C9D9F2', motif: 'moon' }
+  };
+
+  /* Motifs are drawn in-page as inline SVG (viewBox + child elements). */
+  var DECOR_ICONS = {
+  sparkle: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "path", "a": {"d": "M11 2.5l1.8 6.7 6.7 1.8-6.7 1.8L11 19.5l-1.8-6.7L2.5 11l6.7-1.8z"}}, {"t": "circle", "a": {"cx": "19", "cy": "4.6", "r": "1.5"}}, {"t": "circle", "a": {"cx": "5", "cy": "19", "r": "1.2"}}]},
+  moon: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "circle", "a": {"cx": "12", "cy": "12", "r": "8.4"}}, {"t": "circle", "a": {"cx": "9.3", "cy": "9.7", "r": "1.5", "fill": "rgba(11,27,35,.55)"}}, {"t": "circle", "a": {"cx": "14.4", "cy": "14.3", "r": "1.9", "fill": "rgba(11,27,35,.45)"}}, {"t": "circle", "a": {"cx": "14.7", "cy": "8.1", "r": ".9", "fill": "rgba(11,27,35,.5)"}}]},
+  heart: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "path", "a": {"d": "M12 21C12 21 3 14.4 3 8.6 3 5.5 5.4 3 8.5 3c1.7 0 2.9.9 3.5 2.2C12.6 3.9 13.8 3 15.5 3 18.6 3 21 5.5 21 8.6 21 14.4 12 21 12 21Z"}}]},
+  shamrock: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "circle", "a": {"cx": "12", "cy": "6.7", "r": "4"}}, {"t": "circle", "a": {"cx": "7.3", "cy": "11.6", "r": "4"}}, {"t": "circle", "a": {"cx": "16.7", "cy": "11.6", "r": "4"}}, {"t": "rect", "a": {"x": "11.1", "y": "12.4", "width": "1.8", "height": "9", "rx": ".9"}}]},
+  balloon: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "path", "a": {"d": "M12 2.4c3 0 5.2 2.2 5.2 5.2 0 3-2.4 5.3-5.2 7-2.8-1.7-5.2-4-5.2-7 0-3 2.2-5.2 5.2-5.2z"}}, {"t": "path", "a": {"d": "M11.2 15.4h1.6l-.2 1.8h-1.2z"}}, {"t": "path", "a": {"d": "M12 17.4c1.4 1.5-.9 2.4.3 4.2", "fill": "none", "stroke": "currentColor", "stroke-width": "1.4", "stroke-linecap": "round"}}]},
+  blossom: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "circle", "a": {"cx": "12", "cy": "6.6", "r": "3.2"}}, {"t": "circle", "a": {"cx": "17.2", "cy": "10.4", "r": "3.2"}}, {"t": "circle", "a": {"cx": "15.2", "cy": "16.4", "r": "3.2"}}, {"t": "circle", "a": {"cx": "8.8", "cy": "16.4", "r": "3.2"}}, {"t": "circle", "a": {"cx": "6.8", "cy": "10.4", "r": "3.2"}}, {"t": "circle", "a": {"cx": "12", "cy": "12", "r": "2.1", "fill": "rgba(11,27,35,.55)"}}]},
+  pumpkin: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "ellipse", "a": {"cx": "12", "cy": "13.4", "rx": "8.4", "ry": "6.6"}}, {"t": "rect", "a": {"x": "11", "y": "3.6", "width": "2", "height": "3.8", "rx": ".8"}}, {"t": "path", "a": {"d": "M13.6 5.5c2-.9 3.6-.3 4.4.8-1.7.9-3.4.7-4.4-.8z"}}]},
+  tree: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "path", "a": {"d": "M12 2.5l5.4 6.8h-2.6l4 5.4h-2.7l3.4 4.6H4.5l3.4-4.6H5.2l4-5.4H6.6z"}}, {"t": "rect", "a": {"x": "10.7", "y": "19.2", "width": "2.6", "height": "2.8", "rx": ".5"}}]},
+  snow: {"vb": "0 0 24 24", "root": {"fill": "none", "stroke": "currentColor", "stroke-width": "1.7", "stroke-linecap": "round"}, "parts": [{"t": "path", "a": {"d": "M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8"}}, {"t": "path", "a": {"d": "M9.6 4.2l2.4 2 2.4-2M9.6 19.8l2.4-2 2.4 2M4.6 10.4l3 .8.8-3M19.4 13.6l-3-.8-.8 3M19.4 10.4l-3 .8-.8-3M4.6 13.6l3-.8.8 3"}}]},
+  sun: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "circle", "a": {"cx": "12", "cy": "12", "r": "4.3"}}, {"t": "g", "a": {"stroke": "currentColor", "stroke-width": "1.9", "stroke-linecap": "round", "fill": "none"}}]},
+  leaf: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "path", "a": {"d": "M20 4c-8 0-14 4-14 10 0 1.3.3 2.5.8 3.6L4 20.4l1.4 1.4 2.9-2.9c1 .5 2.2.8 3.4.8C17.9 19.7 20 12 20 4z"}}, {"t": "path", "a": {"d": "M8 17c2-4.4 5-7.4 9-9", "stroke": "rgba(11,27,35,.45)", "stroke-width": "1.2", "fill": "none"}}]},
+  cloud: {"vb": "0 0 24 24", "root": {"fill": "currentColor"}, "parts": [{"t": "path", "a": {"d": "M6.4 17.5h10.2a3.9 3.9 0 0 0 .5-7.8 5.5 5.5 0 0 0-10.6-.6 3.4 3.4 0 0 0-.1 8.4z"}}]}
+  };
+
+  function decorSvg(name){
+    var spec = DECOR_ICONS[name] || DECOR_ICONS.sparkle;
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', spec.vb);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    for (var k in spec.root) svg.setAttribute(k, spec.root[k]);
+    for (var i = 0; i < spec.parts.length; i++){
+      var part = spec.parts[i];
+      var node = document.createElementNS(SVG_NS, part.t);
+      for (var a in part.a) node.setAttribute(a, part.a[a]);
+      svg.appendChild(node);
+    }
+    return svg;
+  }
+
+  function rgbaHex(hex, alpha){
+    var c = hexToRgb(hex);
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + alpha + ')';
+  }
+
+  function mixHex(a, b, t){
+    var ca = hexToRgb(a), cb = hexToRgb(b), out = '#';
+    for (var i = 0; i < 3; i++){
+      var v = Math.round(ca[i] + (cb[i] - ca[i]) * t);
+      out += (v < 16 ? '0' : '') + v.toString(16);
+    }
+    return out;
+  }
+
+  /* "Jane's birthday" -> Jane; "Jane Doe's birthday" -> Jane;
+     "Sam's bday party - Jane take Alex" -> Sam */
+  function birthdayName(title){
+    var t = String(title || '').replace(/\s*[-\u2013\u2014].*$/, '').trim();
+    var m = t.match(/^(.+?)(?:['\u2019]s)?\s+(?:birthday|bday)\b/i);
+    if (!m) return '';
+    return m[1].replace(/['\u2019]s?$/i, '').trim().split(/\s+/)[0];
+  }
+
+  function seasonAt(now){
+    var key = dateKey(now), t = now.getTime(), cur = null;
+    for (var i = 0; i < DECOR.seasons.length; i++){
+      var s = DECOR.seasons[i], when = new Date(s.at);
+      /* the whole local calendar day of the instant counts as the change day */
+      if (dateKey(when) === key) return { season: s.season, change: true, note: s.note };
+      if (when.getTime() <= t) cur = s;
+    }
+    if (!cur) cur = DECOR.seasons[0];
+    return { season: cur.season, change: false, note: cur.note };
+  }
+
+  function decorLists(){
+    var d = (state.data && state.data.decor) || {};
+    return {
+      birthdayCalendars: Array.isArray(d.birthdayCalendars) ? d.birthdayCalendars : [],
+      holidayCalendars: Array.isArray(d.holidayCalendars) ? d.holidayCalendars : []
+    };
+  }
+
+  function decorFor(now, events, moon){
+    var key = dateKey(now), i, ev, j;
+    events = events || [];
+    var lists = decorLists();
+    for (var oi = 0; oi < DECOR.order.length; oi++){
+      var kind = DECOR.order[oi];
+      if (kind === 'birthday'){
+        for (i = 0; i < events.length; i++){
+          ev = events[i];
+          if (!ev || !ev.allDay) continue;
+          if (lists.birthdayCalendars.indexOf(ev.calendarId) < 0) continue;
+          var nm = birthdayName(ev.title);
+          if (!nm) continue;
+          var look = DECOR.people[nm] || DECOR.birthday;
+          return { kind: 'birthday', note: 'HAPPY BIRTHDAY, ' + nm.toUpperCase(), accent: look.accent, motif: look.motif };
+        }
+      } else if (kind === 'holiday'){
+        for (i = 0; i < events.length; i++){
+          ev = events[i];
+          if (!ev) continue;
+          if (lists.holidayCalendars.indexOf(ev.calendarId) < 0) continue;
+          var title = String(ev.title || '').trim();
+          for (j = 0; j < DECOR.holidays.length; j++){
+            if (DECOR.holidays[j].match.test(title)){
+              var h = DECOR.holidays[j];
+              return { kind: 'holiday', note: h.note, accent: h.accent, motif: h.motif };
+            }
+          }
+        }
+      } else if (kind === 'season'){
+        var s = seasonAt(now);
+        if (s.change) return { kind: 'season', note: s.note, accent: DECOR.colors[s.season], motif: DECOR.seasonMotif[s.season] };
+      } else if (kind === 'moon'){
+        if (moon){
+          var hit = false;
+          if (moon.last && moon.last.name === 'Full moon' && moon.last.at && dateKey(new Date(moon.last.at)) === key) hit = true;
+          if (moon.next && moon.next.name === 'Full moon' && moon.next.at && dateKey(new Date(moon.next.at)) === key) hit = true;
+          if (hit) return { kind: 'moon', note: DECOR.moon.note, accent: DECOR.moon.accent, motif: DECOR.moon.motif };
+        }
+      }
+    }
+    return null;
+  }
+
+  function applyDecor(now){
+    var app = document.getElementById('app');
+    if (!app) return;
+    var key = dateKey(now);
+    var events = (state.todayCache && state.todayCache.key === key) ? state.todayCache.events : [];
+    var dec = decorFor(now, events, state.data && state.data.moon);
+    var season = seasonAt(now);
+    var accent = dec ? dec.accent : DECOR.colors[season.season];
+    var motif = dec ? dec.motif : DECOR.seasonMotif[season.season];
+    app.className = dec ? 'app deco' : 'app';
+    app.style.setProperty('--acc', accent);
+    app.style.setProperty('--acc-wash', rgbaHex(accent, 0.2));
+    app.style.setProperty('--today-bg', mixHex('#132E39', accent, 0.22));
+    var co = document.getElementById('wCallout');
+    if (co){
+      co.textContent = '';
+      co.hidden = !dec;
+      if (dec){
+        co.appendChild(decorSvg(dec.motif));
+        co.appendChild(document.createTextNode(dec.note));
+      }
+    }
+    var cm = document.getElementById('cornerMotif');
+    if (cm){
+      cm.textContent = '';
+      cm.appendChild(decorSvg(motif));
+      cm.style.color = accent;
+      cm.className = 'corner-motif' + (dec ? ' strong' : '');
+    }
+  }
+
+  function renderWeather(){
+    var w = state.data && state.data.weather;
+    var t = document.getElementById('wTemp');
+    var l = document.getElementById('wLabel');
+    var hl = document.getElementById('wHL');
+    var pr = document.getElementById('wPrecip');
+    var daysBox = document.getElementById('wDays');
+    var iconBox = document.getElementById('wIcon');
+    renderMoon(state.data && state.data.moon);
+    iconBox.textContent = '';
+    iconBox.style.color = '';
+    if (!w){
+      renderMoon(null);
+      t.textContent = '--\u00B0';
+      l.textContent = 'Weather unavailable';
+      hl.textContent = '';
+      hl.hidden = true;
+      pr.textContent = '';
+      pr.hidden = true;
+      daysBox.textContent = '';
+      daysBox.hidden = true;
+      return;
+    }
+    t.textContent = fmtTemp(w.tempF);
+    l.textContent = w.label || '';
+    if (typeof w.code === 'number'){
+      var ic = wmoIcon(w.code);
+      iconBox.style.color = iconColor(ic);
+      iconBox.appendChild(faSvg(ic));
+    }
+    hl.hidden = false;
+    pr.hidden = false;
+    hl.textContent = 'H ' + fmtTemp(w.highF) + ' / L ' + fmtTemp(w.lowF);
+    if (typeof w.precipChance === 'number' && isFinite(w.precipChance)){
+      pr.textContent = Math.round(w.precipChance) + '% precip';
+    } else {
+      pr.hidden = true;
+    }
+    daysBox.textContent = '';
+    var days = (w.days && w.days.length > 1) ? w.days.slice(1, 3) : [];
+    if (!days.length){
+      daysBox.hidden = true;
+      return;
+    }
+    daysBox.hidden = false;
+    for (var i = 0; i < days.length; i++){
+      var d = days[i] || {};
+      var col = el('div', 'w-day');
+      var when = d.date ? parseKey(d.date) : null;
+      col.appendChild(el('div', 'w-dname', when ? when.toLocaleDateString(undefined, { weekday: 'short' }) : ''));
+      var dic = el('div', 'w-dico');
+      if (typeof d.code === 'number'){
+        var dni = wmoIcon(d.code);
+        dic.style.color = iconColor(dni);
+        dic.appendChild(faSvg(dni));
+      }
+      col.appendChild(dic);
+      var temps = el('div', 'w-dtemps');
+      temps.appendChild(document.createTextNode(fmtTemp(d.highF)));
+      temps.appendChild(el('span', 'lo', ' ' + fmtTemp(d.lowF)));
+      col.appendChild(temps);
+      var prc = (typeof d.precipChance === 'number' && isFinite(d.precipChance) && d.precipChance >= 15)
+        ? Math.round(d.precipChance) + '%' : '';
+      col.appendChild(el('div', 'w-dprecip', prc));
+      daysBox.appendChild(col);
+    }
+  }
+
+  function renderGroceries(){
+    var list = (state.data && state.data.groceries) || [];
+    var box = document.getElementById('groceryList');
+    box.textContent = '';
+    for (var i = 0; i < list.length; i++){
+      var g = list[i] || {};
+      var row = el('div', 'gitem');
+      row.appendChild(el('span', 'gdot'));
+      row.appendChild(el('span', 'gtitle', g.title || ''));
+      box.appendChild(row);
+    }
+    if (!list.length) box.appendChild(el('div', 'gnone', 'Nothing on the list.'));
+    document.getElementById('groceryCount').textContent = list.length + (list.length === 1 ? ' item' : ' items');
+    document.getElementById('tabGroceries').textContent = 'Groceries' + (list.length ? ' ' + list.length : '');
+  }
+
+  function renderAll(){
+    var now = new Date();
+    var dl = document.getElementById('dateline');
+    if (dl) dl.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
+    var isMonth = state.view === 'month';
+    var isWeek = state.view === 'week';
+    var isDay = state.view === 'day';
+    var bm = document.getElementById('btnMonth');
+    var bw = document.getElementById('btnWeek');
+    var bd = document.getElementById('btnDay');
+    bm.className = 'pill' + (isMonth ? ' on' : '');
+    bw.className = 'pill' + (isWeek ? ' on' : '');
+    bd.className = 'pill' + (isDay ? ' on' : '');
+
+    document.getElementById('monthWrap').hidden = !isMonth;
+    document.getElementById('weekWrap').hidden = !isWeek;
+    document.getElementById('dayWrap').hidden = !isDay;
+
+    if (isMonth){
+      renderMonth();
+    } else if (isWeek){
+      renderWeek();
+    } else {
+      renderDay();
+    }
+    renderWeather();
+    renderGroceries();
+    renderTabs();
+    applyDecor(now);
+  }
+
+  /* ---------- groceries write ---------- */
+
+  function onAdd(ev){
+    if (ev) ev.preventDefault();
+    var input = document.getElementById('groceryInput');
+    var msg = document.getElementById('groceryMsg');
+    var btn = document.getElementById('groceryBtn');
+    var val = String(input.value || '').trim();
+    if (!val){
+      msg.textContent = 'Type an item first';
+      msg.className = 'gmsg err';
+      return;
+    }
+    if (state.adding) return;
+    state.adding = true;
+    btn.disabled = true;
+    msg.textContent = '';
+    msg.className = 'gmsg';
+    fetch('/api/groceries', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ item: val })
+    }).then(function(res){
+      return res.json().then(function(j){ return { ok: res.ok, body: j }; }, function(){ return { ok: res.ok, body: null }; });
+    }).then(function(r){
+      state.adding = false;
+      btn.disabled = false;
+      if (r.ok && r.body && r.body.ok){
+        if (Array.isArray(r.body.groceries)){
+          if (!state.data) state.data = {};
+          state.data.groceries = r.body.groceries;
+        }
+        input.value = '';
+        renderGroceries();
+        msg.textContent = 'Added';
+        msg.className = 'gmsg ok';
+        if (state.msgTimer) clearTimeout(state.msgTimer);
+        state.msgTimer = setTimeout(function(){
+          if (msg.textContent === 'Added'){ msg.textContent = ''; msg.className = 'gmsg'; }
+        }, 2500);
+      } else {
+        msg.textContent = 'Could not add \u2014 try again';
+        msg.className = 'gmsg err';
+      }
+    }).catch(function(){
+      state.adding = false;
+      btn.disabled = false;
+      msg.textContent = 'Offline \u2014 could not add';
+      msg.className = 'gmsg err';
+    });
+  }
+
+  /* ---------- navigation ---------- */
+
+  function anchorDate(){
+    if (state.view === 'month') return new Date(state.month.y, state.month.m, 1);
+    if (state.view === 'week') return state.weekStart || startOfWeek(new Date());
+    return parseKey(state.day || state.selected || dateKey(new Date()));
+  }
+
+  function syncMonth(){
+    var d = anchorDate();
+    var m = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+    state.wantMonth = m;
+    if (state.data && m === state.loadedMonth) return false;
+    refresh();
+    return true;
+  }
+
+  function shift(delta){
+    if (state.view === 'month'){
+      var d = new Date(state.month.y, state.month.m + delta, 1);
+      state.month = { y: d.getFullYear(), m: d.getMonth() };
+      syncMonth();
+      if (state.data) renderAll();
+    } else if (state.view === 'week'){
+      var s = state.weekStart || startOfWeek(new Date());
+      state.weekStart = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 7 * delta);
+      syncMonth();
+      if (state.data) renderAll();
+    } else {
+      var cur = parseKey(state.day || state.selected || dateKey(new Date()));
+      var n = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + delta);
+      state.day = dateKey(n);
+      state.selected = state.day;
+      syncMonth();
+      if (state.data) renderAll();
+    }
+  }
+
+  function setView(v){
+    if (v === 'day'){
+      if (!state.day || state.view !== 'day') state.day = state.selected || dateKey(new Date());
+    }
+    if (state.view === v) return;
+    state.view = v;
+    syncMonth();
+    if (state.data) renderAll();
+  }
+
+  function openDay(k){
+    if (!k) return;
+    state.selected = k;
+    state.day = k;
+    state.view = 'day';
+    syncMonth();
+    if (state.data) renderAll();
+  }
+
+  function onGridClick(e){
+    var cell = e.target && e.target.closest ? e.target.closest('[data-date]') : null;
+    if (!cell) return;
+    openDay(cell.getAttribute('data-date'));
+  }
+
+  function onWeekClick(e){
+    var row = e.target && e.target.closest ? e.target.closest('[data-date]') : null;
+    if (!row) return;
+    openDay(row.getAttribute('data-date'));
+  }
+
+  /* ---------- kiosk helpers ---------- */
+
+  var wakeLock = null;
+  var fullscreenTried = false;
+
+  function tryFullscreen(){
+    try {
+      var elx = document.documentElement;
+      var inFs = document.fullscreenElement || document.webkitFullscreenElement;
+      if (inFs) return;
+      var req = elx.requestFullscreen || elx.webkitRequestFullscreen;
+      if (typeof req === 'function'){
+        var p = req.call(elx);
+        if (p && typeof p.then === 'function') p.then(function(){}, function(){});
+      }
+    } catch (err){ /* ignore */ }
+  }
+
+  function requestWakeLock(){
+    try {
+      if (!navigator.wakeLock || wakeLock) return;
+      var p = navigator.wakeLock.request('screen');
+      if (!p || typeof p.then !== 'function') return;
+      p.then(function(sentinel){
+        wakeLock = sentinel;
+        try {
+          sentinel.addEventListener('release', function(){ wakeLock = null; });
+        } catch (err){ /* ignore */ }
+      }, function(){ /* ignore */ });
+    } catch (err){ /* ignore */ }
+  }
+
+  function onFirstTouch(){
+    if (!fullscreenTried){
+      fullscreenTried = true;
+      tryFullscreen();
+    }
+    requestWakeLock();
+  }
+
+  var rzTimer = null;
+  function onResize(){
+    if (rzTimer) clearTimeout(rzTimer);
+    rzTimer = setTimeout(function(){
+      if (state.data) renderAll();
+    }, 250);
+  }
+
+  /* ---------- wiring ---------- */
+
+  function bindEvents(){
+    document.getElementById('btnMonth').addEventListener('click', function(){ setView('month'); });
+    document.getElementById('btnWeek').addEventListener('click', function(){ setView('week'); });
+    document.getElementById('btnDay').addEventListener('click', function(){ setView('day'); });
+    document.getElementById('btnPrev').addEventListener('click', function(){ shift(-1); });
+    document.getElementById('btnNext').addEventListener('click', function(){ shift(1); });
+    document.getElementById('monthGrid').addEventListener('click', onGridClick);
+    document.getElementById('weekList').addEventListener('click', onWeekClick);
+    document.getElementById('groceryForm').addEventListener('submit', onAdd);
+    document.getElementById('tabWeather').addEventListener('click', function(){ setTab('weather'); });
+    document.getElementById('tabGroceries').addEventListener('click', function(){ setTab('groceries'); });
+    document.getElementById('keypad').addEventListener('click', onKeyTap);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', wakeFromDim, true);
+    document.addEventListener('keydown', wakeFromDim, true);
+
+    document.addEventListener('click', onFirstTouch, true);
+    document.addEventListener('touchend', onFirstTouch, { passive: true });
+    document.addEventListener('visibilitychange', function(){
+      if (!document.hidden) requestWakeLock();
+    });
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+  }
+
+  function init(){
+    var now = new Date();
+    state.month = { y: now.getFullYear(), m: now.getMonth() };
+    state.weekStart = startOfWeek(now);
+    state.selected = dateKey(now);
+    state.day = state.selected;
+    state.dayKey = dateKey(now);
+    state.wantMonth = now.getFullYear() + '-' + pad2(now.getMonth() + 1);
+    try {
+      if (localStorage.getItem('board_tab') === 'groceries') state.tab = 'groceries';
+    } catch (e) { /* ignore */ }
+
+    buildWeekdayHeader();
+    renderPin();
+    renderClock();
+    bindEvents();
+    try { if (sessionStorage.getItem('board_dim') === '1') state.lastTouch = 1; } catch (e) { /* ignore */ }
+
+    setInterval(renderClock, 30000);
+    setInterval(tickGuards, 15000);
+
+    refresh().then(function(res){
+      var boot = document.getElementById('boot');
+      if (boot) boot.hidden = true;
+      if (res !== 'unauth') document.getElementById('app').hidden = false;
+      if (res === 'ok') startPolling(POLL_MS);
+      else if (res === 'fail') startPolling(RETRY_MS);
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

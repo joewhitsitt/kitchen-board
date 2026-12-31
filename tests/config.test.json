@@ -1,0 +1,27 @@
+{
+  "name": "Test Hub",
+  "timezone": "America/Chicago",
+  "latitude": 40.7128,
+  "longitude": -74.006,
+  "pin": "4321",
+  "host": "127.0.0.1",
+  "port": 8787,
+  "calendars": [
+    {"id": "test-family@group.calendar.google.com", "name": "Family", "color": "#5FCB9E"},
+    {"id": "en.usa#holiday@group.v.calendar.google.com", "name": "Holidays", "color": "#4D9DE0"}
+  ],
+  "moonCalendar": "test-moon@group.calendar.google.com",
+  "decoration": {
+    "birthdayCalendars": ["test-family@group.calendar.google.com"],
+    "holidayCalendars": ["en.usa#holiday@group.v.calendar.google.com"]
+  },
+  "groceries": {
+    "list": "Test Groceries",
+    "tag": "#via-kitchen",
+    "remindctl": ""
+  },
+  "google": {
+    "clientSecretFile": "tests/fixtures/missing-client-secret.json",
+    "tokenFile": "tests/fixtures/missing-google-tokens.json"
+  }
+}

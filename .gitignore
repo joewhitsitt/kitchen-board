@@ -1,0 +1,12 @@
+# Local config and secrets — never commit
+config.json
+.env
+client_secret*.json
+google-tokens.json
+
+# Logs and caches
+*.log
+launchd/*.log
+.cache/
+__pycache__/
+*.pyc

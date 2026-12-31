@@ -1,0 +1,28 @@
+{
+  "name": "Family Hub",
+  "timezone": "America/New_York",
+  "latitude": 40.7128,
+  "longitude": -74.006,
+  "pin": "1234",
+  "host": "127.0.0.1",
+  "port": 8787,
+  "calendars": [
+    {"id": "family", "name": "Family", "color": "#5FCB9E", "ics": "https://calendar.google.com/calendar/ical/REPLACE_ME/private-REPLACE_ME/basic.ics"},
+    {"id": "holidays", "name": "Holidays", "color": "#4D9DE0", "ics": "https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics"}
+  ],
+  "moonCalendar": null,
+  "decoration": {
+    "birthdayCalendars": ["family"],
+    "holidayCalendars": ["holidays"]
+  },
+  "groceries": {
+    "provider": "reminders",
+    "list": "Groceries",
+    "tag": "#via-kitchen",
+    "remindctl": ""
+  },
+  "google": {
+    "clientSecretFile": "~/.config/kitchen-board/client_secret.json",
+    "tokenFile": "~/.config/kitchen-board/google-tokens.json"
+  }
+}
