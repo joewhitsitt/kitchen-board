@@ -972,7 +972,7 @@
     var sameHalf = (s.getHours() < 12) === (e.getHours() < 12);
     var b = fmtTime(ev.end);
     if (sameHalf) b = b.replace(/\s?(am|pm)$/, '');
-    return sameHalf ? (b + ' \u2013 ' + a) : (a + ' \u2013 ' + b);
+    return a + ' \u2013 ' + b;
   }
 
   function dayEventRow(ev){
